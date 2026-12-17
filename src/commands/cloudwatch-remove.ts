@@ -22,17 +22,55 @@ export async function cloudwatchRemove(): Promise<void> {
     console.log('========================');
     console.log();
 
+    await checkAwsCredentials();
+    console.log();
+
+    const lambdaArn = await findForwarderArn();
+
+    console.log();
+
+    // 3. Find all subscription filters pointing to Logfox
+    console.log('Scanning for Logfox subscription filters...');
+
+    const logsClient = new CloudWatchLogsClient({});
+    const logfoxFilters = await findLogfoxFilters(logsClient, lambdaArn);
+
+    if (logfoxFilters.length === 0) {
+
+        console.log('No Logfox subscription filters found.');
+        console.log('Nothing to remove.');
+        process.exit(0);
+
+    }
+
+    console.log(`Found ${logfoxFilters.length} Logfox subscription filter(s)`);
+    console.log();
+
+    const toRemove = await chooseFiltersToRemove(logfoxFilters);
+
+    console.log();
+    await removeFilters(logsClient, toRemove);
+
+    console.log();
+    console.log('Done! The selected log groups will no longer send logs to Logfox.');
+    console.log();
+    console.log('Note: The Logfox Forwarder Lambda is still deployed.');
+    console.log('To completely remove it, delete the Lambda manually in the AWS Console.');
+
+}
+
+async function checkAwsCredentials(): Promise<void> {
+
     // 1. Check AWS credentials
     console.log('Checking AWS credentials...');
 
     const sts = new STSClient({});
-    let region: string;
 
     try {
 
         const identity = await sts.send(new GetCallerIdentityCommand({}));
+        const region = await sts.config.region() as string;
 
-        region = await sts.config.region() as string;
         console.log(`✓ Using AWS account ${identity.Account} (${region})`);
 
     } catch {
@@ -44,13 +82,14 @@ export async function cloudwatchRemove(): Promise<void> {
 
     }
 
-    console.log();
+}
+
+async function findForwarderArn(): Promise<string | undefined> {
 
     // 2. Get Lambda ARN
     console.log('Looking for Logfox Forwarder Lambda...');
 
     const lambdaClient = new LambdaClient({});
-    let lambdaArn: string | undefined;
 
     try {
 
@@ -58,21 +97,23 @@ export async function cloudwatchRemove(): Promise<void> {
             FunctionName: FORWARDER_LAMBDA_NAME,
         }));
 
-        lambdaArn = lambda.Configuration?.FunctionArn;
         console.log(`✓ Found Lambda: ${FORWARDER_LAMBDA_NAME}`);
+        return lambda.Configuration?.FunctionArn;
 
     } catch {
 
         console.log('⚠ Lambda not found. Will search for subscription filters by name.');
+        return undefined;
 
     }
 
-    console.log();
+}
 
-    // 3. Find all subscription filters pointing to Logfox
-    console.log('Scanning for Logfox subscription filters...');
+async function findLogfoxFilters(
+    logsClient: CloudWatchLogsClient,
+    lambdaArn: string | undefined,
+): Promise<LogfoxFilter[]> {
 
-    const logsClient = new CloudWatchLogsClient({});
     const logfoxFilters: LogfoxFilter[] = [];
 
     // Get all log groups
@@ -85,29 +126,7 @@ export async function cloudwatchRemove(): Promise<void> {
         for (const logGroup of logGroupsResponse.logGroups || []) {
 
             if (!logGroup.logGroupName) continue;
-
-            try {
-
-                const filtersResponse = await logsClient.send(new DescribeSubscriptionFiltersCommand({
-                    logGroupName: logGroup.logGroupName,
-                }));
-
-                for (const filter of filtersResponse.subscriptionFilters || []) {
-
-                    if (isLogfoxFilter(filter, lambdaArn)) {
-
-                        logfoxFilters.push({
-                            logGroupName: logGroup.logGroupName,
-                            filterName: filter.filterName!,
-                        });
-
-                    }
-
-                }
-
-            } catch {
-                // Ignore errors for individual log groups
-            }
+            logfoxFilters.push(...await logfoxFiltersIn(logsClient, logGroup.logGroupName, lambdaArn));
 
         }
 
@@ -115,16 +134,34 @@ export async function cloudwatchRemove(): Promise<void> {
 
     } while (nextToken);
 
-    if (logfoxFilters.length === 0) {
+    return logfoxFilters;
 
-        console.log('No Logfox subscription filters found.');
-        console.log('Nothing to remove.');
-        process.exit(0);
+}
+
+async function logfoxFiltersIn(
+    logsClient: CloudWatchLogsClient,
+    logGroupName: string,
+    lambdaArn: string | undefined,
+): Promise<LogfoxFilter[]> {
+
+    try {
+
+        const filtersResponse = await logsClient.send(new DescribeSubscriptionFiltersCommand({logGroupName}));
+
+        return (filtersResponse.subscriptionFilters || [])
+            .filter((filter) => isLogfoxFilter(filter, lambdaArn))
+            .map((filter) => ({logGroupName, filterName: filter.filterName!}));
+
+    } catch {
+
+        // Ignore errors for individual log groups
+        return [];
 
     }
 
-    console.log(`Found ${logfoxFilters.length} Logfox subscription filter(s)`);
-    console.log();
+}
+
+async function chooseFiltersToRemove(logfoxFilters: LogfoxFilter[]): Promise<LogfoxFilter[]> {
 
     // 4. Let user select which to remove
     const toRemove = await checkbox({
@@ -159,7 +196,11 @@ export async function cloudwatchRemove(): Promise<void> {
 
     }
 
-    console.log();
+    return toRemove;
+
+}
+
+async function removeFilters(logsClient: CloudWatchLogsClient, toRemove: LogfoxFilter[]): Promise<void> {
 
     // 6. Delete selected filters
     console.log('Removing subscription filters...');
@@ -182,12 +223,6 @@ export async function cloudwatchRemove(): Promise<void> {
         }
 
     }
-
-    console.log();
-    console.log('Done! The selected log groups will no longer send logs to Logfox.');
-    console.log();
-    console.log('Note: The Logfox Forwarder Lambda is still deployed.');
-    console.log('To completely remove it, delete the Lambda manually in the AWS Console.');
 
 }
 

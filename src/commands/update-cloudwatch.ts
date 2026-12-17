@@ -11,6 +11,22 @@ export async function updateCloudwatch(): Promise<void> {
     console.log('========================');
     console.log();
 
+    await checkAwsCredentials();
+    console.log();
+
+    const lambdaClient = new LambdaClient({});
+
+    await requireForwarderLambda(lambdaClient);
+    console.log();
+
+    await updateForwarderCode(lambdaClient);
+    console.log();
+    console.log('Done! The Logfox Forwarder Lambda has been updated.');
+
+}
+
+async function checkAwsCredentials(): Promise<void> {
+
     // 1. Check AWS credentials
     console.log('Checking AWS credentials...');
 
@@ -32,12 +48,12 @@ export async function updateCloudwatch(): Promise<void> {
 
     }
 
-    console.log();
+}
+
+async function requireForwarderLambda(lambdaClient: LambdaClient): Promise<void> {
 
     // 2. Check if Lambda exists
     console.log('Checking for existing Logfox Forwarder Lambda...');
-
-    const lambdaClient = new LambdaClient({});
 
     try {
 
@@ -55,7 +71,9 @@ export async function updateCloudwatch(): Promise<void> {
 
     }
 
-    console.log();
+}
+
+async function updateForwarderCode(lambdaClient: LambdaClient): Promise<void> {
 
     // 3. Update Lambda code
     console.log('Updating Lambda code from S3...');
@@ -76,8 +94,5 @@ export async function updateCloudwatch(): Promise<void> {
         process.exit(1);
 
     }
-
-    console.log();
-    console.log('Done! The Logfox Forwarder Lambda has been updated.');
 
 }

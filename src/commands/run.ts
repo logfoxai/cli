@@ -351,7 +351,7 @@ function normalizeTimestamp(time: unknown): number | undefined {
 
         const ms = Date.parse(time);
 
-        if (!isNaN(ms)) return ms;
+        if (!Number.isNaN(ms)) return ms;
 
     }
 

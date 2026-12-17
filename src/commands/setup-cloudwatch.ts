@@ -58,7 +58,7 @@ export async function setupCloudwatch(): Promise<void> {
         region = await sts.config.region() as string;
         console.log(`✓ Using AWS account ${accountId} (${region})`);
 
-    } catch (error) {
+    } catch {
 
         console.error('✗ Failed to get AWS credentials.');
         console.error('  Make sure you have AWS credentials configured.');

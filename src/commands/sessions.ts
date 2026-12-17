@@ -40,6 +40,12 @@ export async function listSessions(): Promise<void> {
 
     }
 
+    printLocalApps(localApps);
+
+}
+
+function printLocalApps(localApps: {name: string; id: string; createdAt: unknown}[]): void {
+
     console.log('Your local dev apps:');
     console.log();
 
