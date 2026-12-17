@@ -53,6 +53,7 @@ export async function setupCloudwatch(): Promise<void> {
     try {
 
         const identity = await sts.send(new GetCallerIdentityCommand({}));
+
         accountId = identity.Account!;
         region = await sts.config.region() as string;
         console.log(`✓ Using AWS account ${accountId} (${region})`);
@@ -83,7 +84,7 @@ export async function setupCloudwatch(): Promise<void> {
 
     } else {
 
-        console.log(`✓ Using saved API key`);
+        console.log('✓ Using saved API key');
 
     }
 
@@ -99,6 +100,7 @@ export async function setupCloudwatch(): Promise<void> {
     do {
 
         const response = await logsClient.send(new DescribeLogGroupsCommand({nextToken}));
+
         logGroups.push(...(response.logGroups || []));
         nextToken = response.nextToken;
 
@@ -198,6 +200,7 @@ export async function setupCloudwatch(): Promise<void> {
     try {
 
         const existingRole = await iamClient.send(new GetRoleCommand({RoleName: FORWARDER_ROLE_NAME}));
+
         roleArn = existingRole.Role!.Arn!;
         console.log(`✓ Using existing IAM role: ${FORWARDER_ROLE_NAME}`);
 
@@ -237,6 +240,7 @@ export async function setupCloudwatch(): Promise<void> {
             if (error instanceof EntityAlreadyExistsException) {
 
                 const existingRole = await iamClient.send(new GetRoleCommand({RoleName: FORWARDER_ROLE_NAME}));
+
                 roleArn = existingRole.Role!.Arn!;
                 console.log(`✓ Using existing IAM role: ${FORWARDER_ROLE_NAME}`);
 
@@ -320,6 +324,7 @@ export async function setupCloudwatch(): Promise<void> {
                 const existingLambda = await lambdaClient.send(new GetFunctionCommand({
                     FunctionName: FORWARDER_LAMBDA_NAME,
                 }));
+
                 lambdaArn = existingLambda.Configuration!.FunctionArn!;
 
             } else {
@@ -402,6 +407,7 @@ function suggestAppName(logGroup: string): string {
 
     // Default: use last part
     const last = parts[parts.length - 1] || 'app';
+
     return last.replace(/-(prod|production|staging|dev|development|test)$/i, '');
 
 }

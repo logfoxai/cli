@@ -28,6 +28,7 @@ export function getConfig(): Config {
         if (fs.existsSync(CONFIG_FILE)) {
 
             const data = fs.readFileSync(CONFIG_FILE, 'utf-8');
+
             return {...DEFAULT_CONFIG, ...JSON.parse(data)};
 
         }

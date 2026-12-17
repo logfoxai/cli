@@ -46,6 +46,7 @@ export async function listSessions(): Promise<void> {
     for (const app of localApps) {
 
         const created = parseDate(app.createdAt);
+
         console.log(`  ${app.name}`);
         console.log(`    ID: ${app.id}`);
         console.log(`    Created: ${created}`);

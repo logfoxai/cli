@@ -37,6 +37,7 @@ export async function login(): Promise<void> {
     try {
 
         const open = (await import('open')).default;
+
         await open(loginUrl);
 
     } catch {
@@ -71,6 +72,7 @@ export async function login(): Promise<void> {
         if (teamsResult.ok && teamsResult.data.length > 0) {
 
             const team = teamsResult.data[0];
+
             saveConfig({teamId: team.id, teamName: team.name});
             console.log(`Team: ${team.name}`);
 

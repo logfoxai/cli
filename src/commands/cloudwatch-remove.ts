@@ -31,6 +31,7 @@ export async function cloudwatchRemove(): Promise<void> {
     try {
 
         const identity = await sts.send(new GetCallerIdentityCommand({}));
+
         region = await sts.config.region() as string;
         console.log(`✓ Using AWS account ${identity.Account} (${region})`);
 

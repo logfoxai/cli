@@ -4,6 +4,7 @@ import * as api from '../api';
 export function showConfig(): void {
 
     const config = getConfig();
+
     console.log('Current configuration:');
     console.log(JSON.stringify(config, null, 2));
     console.log();
@@ -58,7 +59,7 @@ export async function setConfig(key: string, value: string): Promise<void> {
 
         if (teamsResult.ok) {
 
-            const team = teamsResult.data.find(t => t.id === value);
+            const team = teamsResult.data.find((t) => t.id === value);
 
             if (team) {
 

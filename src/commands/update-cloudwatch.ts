@@ -20,6 +20,7 @@ export async function updateCloudwatch(): Promise<void> {
 
         const identity = await sts.send(new GetCallerIdentityCommand({}));
         const region = await sts.config.region() as string;
+
         console.log(`✓ Using AWS account ${identity.Account} (${region})`);
 
     } catch {
