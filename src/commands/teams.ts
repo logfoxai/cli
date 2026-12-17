@@ -34,6 +34,7 @@ export async function listTeams(): Promise<void> {
     for (const team of result.data) {
 
         const isDefault = team.id === config.teamId ? ' (active)' : '';
+
         console.log(`  ${team.name}${isDefault}`);
         console.log(`    ID: ${team.id}`);
         console.log();

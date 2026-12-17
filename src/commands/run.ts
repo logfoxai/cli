@@ -15,7 +15,8 @@ type RunOptions = {
 
 function generateUserHash(userId: string): string {
 
-    return createHash('sha256').update(userId).digest('hex').slice(0, 4);
+    return createHash('sha256').update(userId).digest('hex')
+        .slice(0, 4);
 
 }
 
@@ -78,12 +79,14 @@ export async function run(command: string[], options: RunOptions): Promise<void>
     }
 
     // Build app name - for local, use deterministic name with user hash
-    const label = options.name.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+    const label = options.name.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
     let appName: string;
 
     if (isLocal && config.userId) {
 
         const userHash = generateUserHash(config.userId);
+
         appName = `local-${userHash}-${label}`;
 
     } else {
@@ -151,6 +154,7 @@ export async function run(command: string[], options: RunOptions): Promise<void>
         if (logBuffer.length === 0) return;
 
         const logsToSend = logBuffer;
+
         logBuffer = [];
 
         const appId = app?.id ?? appName;
@@ -183,16 +187,17 @@ export async function run(command: string[], options: RunOptions): Promise<void>
         // Also print to console so user sees output
         if (isError) {
 
-            process.stderr.write(line + '\n');
+            process.stderr.write(`${line}\n`);
 
         } else {
 
-            process.stdout.write(line + '\n');
+            process.stdout.write(`${line}\n`);
 
         }
 
         // Try to parse as JSON
         const logEntry = parseLogLine(line, isError);
+
         logBuffer.push(logEntry);
 
         // Flush if buffer is full
@@ -210,10 +215,12 @@ export async function run(command: string[], options: RunOptions): Promise<void>
 
     // Handle stdout
     let stdoutBuffer = '';
+
     child.stdout?.on('data', (data: Buffer) => {
 
         stdoutBuffer += data.toString();
         const lines = stdoutBuffer.split('\n');
+
         stdoutBuffer = lines.pop() || '';
 
         for (const line of lines) {
@@ -226,10 +233,12 @@ export async function run(command: string[], options: RunOptions): Promise<void>
 
     // Handle stderr
     let stderrBuffer = '';
+
     child.stderr?.on('data', (data: Buffer) => {
 
         stderrBuffer += data.toString();
         const lines = stderrBuffer.split('\n');
+
         stderrBuffer = lines.pop() || '';
 
         for (const line of lines) {
@@ -341,7 +350,8 @@ function normalizeTimestamp(time: unknown): number | undefined {
     if (typeof time === 'string') {
 
         const ms = Date.parse(time);
-        if (!isNaN(ms)) return ms;
+
+        if (!Number.isNaN(ms)) return ms;
 
     }
 

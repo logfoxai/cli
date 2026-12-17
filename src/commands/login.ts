@@ -9,20 +9,7 @@ export async function login(): Promise<void> {
 
     const config = getConfig();
 
-    // Check if already logged in
-    if (config.authToken) {
-
-        const result = await api.whoami();
-
-        if (result.ok) {
-
-            console.log(`Already logged in as ${result.data.email}`);
-            console.log('Run "logfox logout" to sign out first.');
-            return;
-
-        }
-
-    }
+    if (await alreadyLoggedIn(config.authToken)) return;
 
     console.log('Opening browser to log in...');
     console.log('(If browser does not open, visit the URL manually)');
@@ -33,17 +20,7 @@ export async function login(): Promise<void> {
     console.log(`Login URL: ${loginUrl}`);
     console.log();
 
-    // Open browser
-    try {
-
-        const open = (await import('open')).default;
-        await open(loginUrl);
-
-    } catch {
-
-        console.log('Could not open browser automatically.');
-
-    }
+    await openBrowser(loginUrl);
 
     // Start local server to receive callback
     const token = await waitForAuthCallback();
@@ -56,59 +33,77 @@ export async function login(): Promise<void> {
     }
 
     saveConfig({authToken: token});
+    await verifyLogin();
+    process.exit(0);
 
-    // Verify login worked
+}
+
+/** True (after saying so) when a saved token still works. */
+async function alreadyLoggedIn(authToken: string | undefined): Promise<boolean> {
+
+    if (!authToken) return false;
+
     const result = await api.whoami();
 
-    if (result.ok) {
+    if (!result.ok) return false;
+    console.log(`Already logged in as ${result.data.email}`);
+    console.log('Run "logfox logout" to sign out first.');
+    return true;
 
-        console.log(`Logged in as ${result.data.email}`);
-        saveConfig({userId: result.data.id, userEmail: result.data.email});
+}
 
-        // Get teams and save the first one as default
-        const teamsResult = await api.getMyTeams();
+async function openBrowser(loginUrl: string): Promise<void> {
 
-        if (teamsResult.ok && teamsResult.data.length > 0) {
+    try {
 
-            const team = teamsResult.data[0];
-            saveConfig({teamId: team.id, teamName: team.name});
-            console.log(`Team: ${team.name}`);
+        const open = (await import('open')).default;
 
-            if (teamsResult.data.length > 1) {
+        await open(loginUrl);
 
-                console.log(`(You have ${teamsResult.data.length} teams. Run "logfox teams" to see all.)`);
+    } catch {
 
-            }
+        console.log('Could not open browser automatically.');
 
-        }
+    }
 
-    } else {
+}
+
+/** Confirm the new token works, then save the user and their first team as the default. */
+async function verifyLogin(): Promise<void> {
+
+    const result = await api.whoami();
+
+    if (!result.ok) {
 
         console.error('Login verification failed:', result.error);
         process.exit(1);
 
     }
 
-    process.exit(0);
+    console.log(`Logged in as ${result.data.email}`);
+    saveConfig({userId: result.data.id, userEmail: result.data.email});
+
+    // Get teams and save the first one as default
+    const teamsResult = await api.getMyTeams();
+
+    if (teamsResult.ok && teamsResult.data.length > 0) {
+
+        const team = teamsResult.data[0];
+
+        saveConfig({teamId: team.id, teamName: team.name});
+        console.log(`Team: ${team.name}`);
+
+        if (teamsResult.data.length > 1) {
+
+            console.log(`(You have ${teamsResult.data.length} teams. Run "logfox teams" to see all.)`);
+
+        }
+
+    }
 
 }
 
-function waitForAuthCallback(): Promise<string | null> {
-
-    return new Promise((resolve) => {
-
-        let timeoutId: NodeJS.Timeout;
-
-        const server = http.createServer((req, res) => {
-
-            const parsedUrl = url.parse(req.url || '', true);
-
-            if (parsedUrl.pathname === '/callback') {
-
-                const token = parsedUrl.query.token as string;
-
-                res.writeHead(200, {'Content-Type': 'text/html'});
-                res.end(`
+const CALLBACK_SUCCESS_HTML = `
                     <html>
                     <head><title>Logfox CLI</title></head>
                     <body style="font-family: system-ui; text-align: center; padding: 50px;">
@@ -116,18 +111,30 @@ function waitForAuthCallback(): Promise<string | null> {
                         <p>You can close this window and return to the terminal.</p>
                     </body>
                     </html>
-                `);
+                `;
 
-                clearTimeout(timeoutId);
-                server.close();
-                resolve(token || null);
+function waitForAuthCallback(): Promise<string | null> {
 
-            } else {
+    return new Promise((resolve) => {
 
-                res.writeHead(404);
-                res.end('Not found');
+        const server = http.createServer();
 
-            }
+        // Timeout after 5 minutes
+        const timeoutId = setTimeout(() => {
+
+            server.close();
+            resolve(null);
+
+        }, 5 * 60 * 1000);
+
+        server.on('request', (req: http.IncomingMessage, res: http.ServerResponse) => {
+
+            const token = respondToCallback(req, res);
+
+            if (token === undefined) return;
+            clearTimeout(timeoutId);
+            server.close();
+            resolve(token);
 
         });
 
@@ -137,14 +144,27 @@ function waitForAuthCallback(): Promise<string | null> {
 
         });
 
-        // Timeout after 5 minutes
-        timeoutId = setTimeout(() => {
-
-            server.close();
-            resolve(null);
-
-        }, 5 * 60 * 1000);
-
     });
+
+}
+
+/** The callback's token (null if it carried none), or undefined for any other path. */
+function respondToCallback(req: http.IncomingMessage, res: http.ServerResponse): string | null | undefined {
+
+    const parsedUrl = url.parse(req.url || '', true);
+
+    if (parsedUrl.pathname !== '/callback') {
+
+        res.writeHead(404);
+        res.end('Not found');
+        return undefined;
+
+    }
+
+    const token = parsedUrl.query.token as string;
+
+    res.writeHead(200, {'Content-Type': 'text/html'});
+    res.end(CALLBACK_SUCCESS_HTML);
+    return token || null;
 
 }

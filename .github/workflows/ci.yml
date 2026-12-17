@@ -35,4 +35,5 @@ jobs:
       - run: npm ci
       - name: Generate API client
         run: npm run generate:api
+      - run: npm run lint:check
       - run: npm run build

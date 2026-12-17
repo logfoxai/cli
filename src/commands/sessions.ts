@@ -40,12 +40,19 @@ export async function listSessions(): Promise<void> {
 
     }
 
+    printLocalApps(localApps);
+
+}
+
+function printLocalApps(localApps: {name: string; id: string; createdAt: unknown}[]): void {
+
     console.log('Your local dev apps:');
     console.log();
 
     for (const app of localApps) {
 
         const created = parseDate(app.createdAt);
+
         console.log(`  ${app.name}`);
         console.log(`    ID: ${app.id}`);
         console.log(`    Created: ${created}`);
