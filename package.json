@@ -28,7 +28,7 @@
     "validate": "npm run lint && npm run build"
   },
   "devDependencies": {
-    "@logfox/eslint-config": "0.1.0",
+    "@logfox/eslint-config": "0.2.0",
     "@types/node": "^24.13.2",
     "callspec": "^3.12.4",
     "eslint": "10.17.0",
